@@ -2,14 +2,31 @@
 <html lang="es"><head><meta charset="utf-8"><title>Reparto en vivo</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#ffffff">
-<style>
-html,body{margin:0;height:100%;background:#fff;overflow:hidden}
-iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
-#cargando{position:fixed;inset:0;display:grid;place-items:center;font:600 16px system-ui,sans-serif;color:#5f6368}
-</style></head>
+<style>html,body{margin:0;height:100%;background:#fff}#cargando{position:fixed;inset:0;display:grid;place-items:center;font:600 16px system-ui,sans-serif;color:#5f6368;text-align:center;padding:20px}</style>
+</head>
 <body>
 <div id="cargando">Cargando Reparto en vivo…</div>
-<iframe id="app" title="Reparto en vivo" allow="geolocation *; microphone *; camera *; clipboard-read *; clipboard-write *; fullscreen *; screen-wake-lock *; autoplay *"
- src="https://script.google.com/macros/s/AKfycbxkjuGK0sobOKDjwrX0DolWIutPfwqBNWfcqBBVXmOEF3Bp-wkO_XA06Ife6x4Bpr4l3Q/exec"></iframe>
-<script>document.getElementById('app').onload=function(){document.getElementById('cargando').remove()}</script>
+<script>
+/* La app se carga aquí mismo (no dentro de Google) para que el micrófono funcione.
+   Google Apps Script queda solo como servidor. */
+var EXEC='https://script.google.com/macros/s/AKfycbxkjuGK0sobOKDjwrX0DolWIutPfwqBNWfcqBBVXmOEF3Bp-wkO_XA06Ife6x4Bpr4l3Q/exec';
+function mkRun(ok,ko){return new Proxy({},{get:function(_,n){
+  if(n==='withSuccessHandler')return function(f){return mkRun(f,ko)};
+  if(n==='withFailureHandler')return function(f){return mkRun(ok,f)};
+  if(n==='withUserObject')return function(){return mkRun(ok,ko)};
+  return function(a,t,d){
+    fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a:a,t:t,d:d||{}})})
+    .then(function(r){return r.json()})
+    .then(function(j){if(j&&j.e!=null){ko&&ko(new Error(j.e))}else{ok&&ok(j?j.v:null)}})
+    .catch(function(e){ko&&ko(new Error('Sin conexión con el servidor. Revisa tu internet.'))});
+  };
+}})}
+window.google={script:{run:mkRun(),
+  url:{getLocation:function(cb){var p={};new URLSearchParams(location.search).forEach(function(v,k){p[k]=v});cb({parameter:p,parameters:{},hash:location.hash.slice(1)})}},
+  host:{close:function(){},setHeight:function(){},setWidth:function(){},editor:{focus:function(){}}}}};
+fetch(EXEC+'?raw=1').then(function(r){return r.text()}).then(function(h){
+  if(h.indexOf('<')<0)throw 0;
+  document.open();document.write(h);document.close();
+}).catch(function(){document.getElementById('cargando').textContent='No se pudo cargar la app. Revisa tu internet y vuelve a abrir el link.'});
+</script>
 </body></html>
